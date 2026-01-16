@@ -148,11 +148,31 @@ Then select Devstral in Kilo Code's model picker for agent tasks.
 
 ## CLI coding agents
 
+### Claude Code {#claude-code}
+
+[Claude Code](https://code.claude.com) is built for Anthropic's API and does
+not accept OpenAI-compatible base URLs directly. If you want to use non-Anthropic
+backends, run an Anthropic-compatible proxy such as
+[claude-code-proxy](https://github.com/1rgs/claude-code-proxy) and point Claude
+Code at that proxy.
+
+Install the CLI:
+
+```sh
+npm install -g @anthropic-ai/claude-code
+```
+
+If you're using `claude-code-proxy`, start it and launch Claude Code like this:
+
+```sh
+ANTHROPIC_BASE_URL=http://localhost:8082 claude
+```
+
 ### OpenCode {#opencode}
 
 [OpenCode](https://opencode.ai) supports OpenAI-compatible providers. These
-are either configured globally in the `~/config/opencode/opencode.json` file,
-or per-project in an `opencode.json` file in the project root.
+are either configured globally in `~/.config/opencode/opencode.json`, or
+per-project in an `opencode.json` file in the project root.
 
 Regardless of the location, the respective provider configuration could look like this:
 
@@ -206,35 +226,32 @@ For a comprehensive list of more MCP servers, have a look at the [MCP Server Reg
 
 Continue can connect to Model Context Protocol (MCP) servers to grant the model controlled access to external tools and services.
 
-Add MCP servers in `~/.continue/config.yaml`:
+Add MCP servers in `~/.continue/config.yaml` (note that `name` is required for
+each entry):
 
 ```yaml
 mcpServers:
   # Context7: Up-to-date library documentation
-  context7:
-    name: Context7
+  - name: Context7
     command: npx
     args: ["-y", "@context7/mcp-server", "--stdio"]
     env: { CONTEXT7_API_KEY: "your-context7-api-key" }
 
   # Brave Search: Web search with privacy focus
-  brave-search:
-    name: Brave
+  - name: Brave Search
     command: npx
     args: ["-y", "@modelcontextprotocol/server-brave-search", "--stdio"]
     env: { BRAVE_API_KEY: "your-brave-api-key" }
 
   # PostgreSQL: Database queries and schema inspection
-  postgres:
-    name: PostgreSQL
+  - name: PostgreSQL
     command: npx
     args: ["-y", "@modelcontextprotocol/server-postgres", "--stdio"]
     env:
       POSTGRES_CONNECTION_STRING: "postgresql://user:pass@localhost:5432/dbname"
 
   # Directus: Headless CMS data management
-  directus:
-    name: Directus
+  - name: Directus
     command: npx
     args: ["-y", "@directus/content-mcp", "--stdio"]
     env:
@@ -242,8 +259,7 @@ mcpServers:
       DIRECTUS_TOKEN: "your-directus-token"
 
   # OpenSearch: Search and analytics engine
-  opensearch:
-    name: OpenSearch
+  - name: OpenSearch
     command: npx
     args: ["-y", "@opensearch-project/mcp-server", "--stdio"]
     env:
@@ -252,16 +268,14 @@ mcpServers:
       OPENSEARCH_PASSWORD: "admin"
 
   # Apache Solr: Enterprise search platform
-  solr:
-    name: Solr
+  - name: Solr
     command: uvx
     args: ["solr-mcp"]
     env:
       SOLR_URL: "http://localhost:8983/solr"
 
   # TYPO3: CMS content and backend management (requires mittwald CLI)
-  typo3:
-    name: TYPO3
+  - name: TYPO3
     command: mw
     args:
       [
@@ -372,44 +386,45 @@ OpenCode supports MCP servers through its global configuration file at `~/.confi
 
 ```json
 {
-  "mcpServers": {
+  "mcp": {
     "context7": {
-      "command": "npx",
-      "args": ["-y", "@context7/mcp-server", "--stdio"],
-      "env": { "CONTEXT7_API_KEY": "your-key" }
+      "type": "remote",
+      "url": "https://mcp.context7.com/mcp",
+      "headers": { "CONTEXT7_API_KEY": "{env:CONTEXT7_API_KEY}" }
     },
     "postgres": {
-      "command": "npx",
-      "args": ["-y", "@modelcontextprotocol/server-postgres", "--stdio"],
-      "env": { "POSTGRES_CONNECTION_STRING": "postgresql://..." }
+      "type": "local",
+      "command": ["npx", "-y", "@modelcontextprotocol/server-postgres", "--stdio"],
+      "environment": { "POSTGRES_CONNECTION_STRING": "postgresql://..." }
     },
     "directus": {
-      "command": "npx",
-      "args": ["-y", "@directus/content-mcp", "--stdio"],
-      "env": {
+      "type": "local",
+      "command": ["npx", "-y", "@directus/content-mcp", "--stdio"],
+      "environment": {
         "DIRECTUS_URL": "https://your-directus-instance.com",
         "DIRECTUS_TOKEN": "your-directus-token"
       }
     },
     "opensearch": {
-      "command": "npx",
-      "args": ["-y", "@opensearch-project/mcp-server", "--stdio"],
-      "env": {
+      "type": "local",
+      "command": ["npx", "-y", "@opensearch-project/mcp-server", "--stdio"],
+      "environment": {
         "OPENSEARCH_URL": "https://localhost:9200",
         "OPENSEARCH_USERNAME": "admin",
         "OPENSEARCH_PASSWORD": "admin"
       }
     },
     "solr": {
-      "command": "uvx",
-      "args": ["solr-mcp"],
-      "env": {
+      "type": "local",
+      "command": ["uvx", "solr-mcp"],
+      "environment": {
         "SOLR_URL": "http://localhost:8983/solr"
       }
     },
     "typo3": {
-      "command": "mw",
-      "args": [
+      "type": "local",
+      "command": [
+        "mw",
         "app",
         "exec",
         "--quiet",
@@ -421,127 +436,47 @@ OpenCode supports MCP servers through its global configuration file at `~/.confi
 }
 ```
 
-### Claude code {#claude-code-mcp}
+### Claude Code {#claude-code-mcp}
 
-In Claude Code, MCP servers are configured either globally (in the `~/.claude.json` file in your home directory) or per-project (in a `.mcp.json` file in the project root).
+In Claude Code, MCP servers are configured either globally (in the
+`~/.claude.json` file in your home directory) or per-project (in a `.mcp.json`
+file in the project root).
 
-In either configuration file, the `mcpServers` section defines the available MCP servers:
+In either configuration file, the `mcpServers` section defines the available
+MCP servers:
 
 ```json
 {
   "mcpServers": {
     "context7": {
-      "command": "npx",
-      "args": ["-y", "@context7/mcp-server", "--stdio"],
-      "env": {
-        "CONTEXT7_API_KEY": "your-context7-api-key"
-      }
-    },
-    "brave-search": {
-      "command": "npx",
-      "args": ["-y", "@modelcontextprotocol/server-brave-search", "--stdio"],
-      "env": {
-        "BRAVE_API_KEY": "your-brave-api-key"
-      }
+      "type": "http",
+      "url": "https://mcp.context7.com/mcp",
+      "headers": { "CONTEXT7_API_KEY": "{env:CONTEXT7_API_KEY}" }
     },
     "postgres": {
+      "type": "stdio",
       "command": "npx",
       "args": ["-y", "@modelcontextprotocol/server-postgres", "--stdio"],
       "env": {
         "POSTGRES_CONNECTION_STRING": "postgresql://user:password@localhost:5432/dbname"
       }
-    },
-    "directus": {
-      "command": "npx",
-      "args": ["-y", "@directus/content-mcp", "--stdio"],
-      "env": {
-        "DIRECTUS_URL": "https://your-directus-instance.com",
-        "DIRECTUS_TOKEN": "your-directus-token"
-      }
-    },
-    "opensearch": {
-      "command": "npx",
-      "args": ["-y", "@opensearch-project/mcp-server", "--stdio"],
-      "env": {
-        "OPENSEARCH_URL": "https://localhost:9200",
-        "OPENSEARCH_USERNAME": "admin",
-        "OPENSEARCH_PASSWORD": "admin"
-      }
-    },
-    "solr": {
-      "command": "uvx",
-      "args": ["solr-mcp"],
-      "env": {
-        "SOLR_URL": "http://localhost:8983/solr"
-      }
-    },
-    "typo3": {
-      "command": "mw",
-      "args": [
-        "app",
-        "exec",
-        "--quiet",
-        "--installation-id=a-XXXXX",
-        "vendor/bin/typo3 mcp:server"
-      ]
     }
   }
 }
 ```
 
-#### WebFetch configuration
+#### WebFetch permissions
 
-Claude Code supports built-in web fetching capabilities. Configure in `settings.json`:
-
-```json
-{
-  "webFetch": {
-    "enabled": true,
-    "allowedDomains": [
-      "github.com",
-      "stackoverflow.com",
-      "docs.python.org",
-      "developer.mozilla.org"
-    ],
-    "blockedDomains": [],
-    "maxDepth": 2,
-    "followRedirects": true,
-    "timeout": 10000,
-    "userAgent": "ClaudeCode/1.0",
-    "maxContentLength": 1048576
-  }
-}
-```
-
-#### WebFetch usage examples
-
-```sh
-# Fetch and analyze API documentation
-claude-code "fetch https://api.github.com/docs and summarize the authentication methods"
-
-# Compare implementations
-claude-code "fetch https://github.com/user/repo/blob/main/auth.py and compare with our current auth.py implementation"
-
-# Research best practices
-claude-code "fetch https://docs.python.org/3/library/asyncio.html and help me refactor our code to use async/await properly"
-```
-
-#### Fine-tuning WebFetch behavior
+Claude Code controls WebFetch access via permissions in `settings.json`. User
+settings live at `~/.claude/settings.json`, project settings live at
+`.claude/settings.json` or `.claude/settings.local.json`.
 
 ```json
 {
-  "webFetch": {
-    "enabled": true,
-    "allowedDomains": ["*.github.com", "docs.*", "*.readthedocs.io"],
-    "maxDepth": 1,
-    "extractionRules": {
-      "removeSelectors": [".sidebar", ".footer", "nav"],
-      "focusSelectors": ["article", "main", ".documentation"]
-    },
-    "caching": {
-      "enabled": true,
-      "ttl": 3600
-    }
+  "permissions": {
+    "allow": ["WebFetch"],
+    "ask": ["Bash(git push:*)"],
+    "deny": ["Read(./.env)"]
   }
 }
 ```
